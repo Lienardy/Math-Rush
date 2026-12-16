@@ -736,6 +736,11 @@ function endVersusGame() {
 
 
 
+// The home screen is visible in HTML/CSS even if a script fails to load.
+const startupNotice = document.getElementById("startupNotice");
+if (startupNotice) startupNotice.hidden = true;
+btnSolo.disabled = false;
+btnVersus.disabled = false;
 showHome();
 setInterval(() => {
     if (document.visibilityState === "visible") refreshVisibleLeaderboards();

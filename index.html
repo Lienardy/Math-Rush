@@ -7,7 +7,7 @@
 
     <title>Math Rush</title>
 
-    <link rel="stylesheet" href="Style.css">
+    <link rel="stylesheet" href="Style.css?v=2">
 </head>
 
 <body>
@@ -58,11 +58,14 @@
 
         </div>
 
-        <button id="btnSolo">
+        <p id="startupNotice" role="status">Loading game… If this stays visible, refresh the page.</p>
+        <noscript>Please enable JavaScript to play Math Rush.</noscript>
+
+        <button id="btnSolo" disabled>
             SOLO
         </button>
 
-        <button id="btnVersus">
+        <button id="btnVersus" disabled>
             1 VS 1
         </button>
 
@@ -251,9 +254,9 @@
     </audio>
 
 
-    <script src="supabase-config.js"></script>
-    <script src="leaderboard-api.js"></script>
-    <script src="Script.js"></script>
+    <script src="supabase-config.js?v=2"></script>
+    <script src="leaderboard-api.js?v=2"></script>
+    <script src="Script.js?v=2"></script>
 
 </body>
 </html>

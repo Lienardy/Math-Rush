@@ -186,6 +186,19 @@ body {
     text-align: center;
 }
 
+#homeScreen {
+    display: flex;
+}
+
+#startupNotice {
+    color: #aeb9d6;
+    font-size: 14px;
+}
+
+#startupNotice[hidden] {
+    display: none;
+}
+
 h1 {
     margin: 0 0 10px;
     font-size: 42px;
