@@ -1,11 +1,3 @@
-const SUPABASE_URL = "https://kcnyjkdesxeazxqnpbxj.supabase.co/rest/v1/";
-const SUPABASE_KEY = "sb_publishable_OvEe0ThjmgKDNFBlZY0zqg_ZXs5cq7L";
-
-const supabaseClient = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_KEY
-);
-
 let score = 0;
 let combo = 0;
 let gameOver = false;
@@ -88,87 +80,26 @@ const player2Choices =
     document.getElementById("player2Choices");
 
 
-async function getOnlineLeaderboard(gameMode) {
-    const { data, error } = await supabaseClient
-        .from("leaderboard")
-        .select("player_name, score, game_mode, created_at")
-        .eq("game_mode", gameMode)
-        .order("score", { ascending: false })
-        .order("created_at", { ascending: true })
-        .limit(10);
-
-    if (error) {
-        console.error("Gagal mengambil leaderboard:", error);
-        return [];
+async function getOnlineLeaderboard(mode) {
+    try {
+        const scores = await window.MathRushLeaderboard.list(mode);
+        if (!Array.isArray(scores)) throw new Error("Invalid leaderboard response");
+        return scores;
+    } catch (error) {
+        console.error("Could not load leaderboard:", error);
+        return null;
     }
-
-    return data || [];
 }
 
-
-async function submitOnlineScore(playerNameValue, scoreValue, gameMode) {
-    const { data, error } = await supabaseClient
-        .from("leaderboard")
-        .insert({
-            player_name: playerNameValue,
-            score: scoreValue,
-            game_mode: gameMode
-        })
-        .select();
-
-    if (error) {
-        console.error("Gagal mengirim skor:", error);
+async function submitOnlineScore(name, scoreValue, mode) {
+    try {
+        await window.MathRushLeaderboard.submit(name, scoreValue, mode);
+        return true;
+    } catch (error) {
+        console.error("Could not save score:", error);
         return false;
     }
-
-    console.log("Skor berhasil dikirim:", data);
-    return true;
 }
-
-
-function subscribeLeaderboardRealtime() {
-    if (leaderboardRealtimeChannel) {
-        return;
-    }
-
-    leaderboardRealtimeChannel = supabaseClient
-        .channel("leaderboard-realtime")
-        .on(
-            "postgres_changes",
-            {
-                event: "*",
-                schema: "public",
-                table: "leaderboard"
-            },
-            () => {
-                clearTimeout(realtimeRefreshTimer);
-
-                realtimeRefreshTimer = setTimeout(() => {
-                    refreshVisibleLeaderboards();
-                }, 200);
-            }
-        )
-        .subscribe((status) => {
-            console.log("Realtime status:", status);
-
-            if (status === "SUBSCRIBED") {
-                console.log("Realtime leaderboard connected!");
-            }
-
-            if (status === "CHANNEL_ERROR") {
-                console.error(
-                    "Realtime leaderboard channel error."
-                );
-            }
-
-            if (status === "TIMED_OUT") {
-                console.error(
-                    "Realtime leaderboard connection timed out."
-                );
-            }
-        });
-}
-
 
 async function refreshVisibleLeaderboards() {
     if (homeScreen.style.display === "flex") {
@@ -273,103 +204,32 @@ backToHomeFromGameOver.addEventListener(
 
 
 function generateQuestion() {
-    let number1;
-    let number2;
-    let operator;
-
     const operators = ["+", "*", "-", "/"];
-
-    operator =
-        operators[
-            Math.floor(
-                Math.random() * operators.length
-            )
-        ];
-
+    const operator = operators[Math.floor(Math.random() * operators.length)];
+    let number1 = 1 + Math.floor(Math.random() * 50);
+    let number2 = 1 + Math.floor(Math.random() * 50);
+    if (operator === "-" && number1 < number2) [number1, number2] = [number2, number1];
     if (operator === "/") {
-        number2 =
-            Math.floor(
-                Math.random() * 10
-            ) + 1;
-
-        const result =
-            Math.floor(
-                Math.random() * 10
-            ) + 1;
-
-        number1 = number2 * result;
-    } else {
-        number1 =
-            Math.floor(
-                Math.random() * 50
-            ) + 1;
-
-        number2 =
-            Math.floor(
-                Math.random() * 50
-            ) + 1;
+        number2 = 1 + Math.floor(Math.random() * 10);
+        number1 = number2 * (1 + Math.floor(Math.random() * 10));
     }
-
-    let answer;
-
-    if (operator === "+") {
-        answer = number1 + number2;
-    } else if (operator === "*") {
-        answer = number1 * number2;
-    } else if (operator === "-") {
-        answer = number1 - number2;
-    } else {
-        answer = number1 / number2;
+    const answer = operator === "+" ? number1 + number2 :
+        operator === "-" ? number1 - number2 :
+        operator === "*" ? number1 * number2 : number1 / number2;
+    const choices = new Set([answer]);
+    const spread = Math.max(4, Math.floor(answer * 0.1));
+    while (choices.size < 3) {
+        const offset = 1 + Math.floor(Math.random() * spread);
+        const candidate = answer + (Math.random() < 0.5 ? -offset : offset);
+        if (candidate >= 0) choices.add(candidate);
     }
-
-    let wrongAnswer1;
-
-    do {
-        wrongAnswer1 =
-            answer +
-            Math.floor(Math.random() * 40) +
-            1 -
-            Math.floor(Math.random() * 40) -
-            1;
-    } while (
-        wrongAnswer1 === answer ||
-        wrongAnswer1 < 0
-    );
-
-    let wrongAnswer2;
-
-    do {
-        wrongAnswer2 =
-            answer +
-            Math.floor(Math.random() * 40) +
-            1 -
-            Math.floor(Math.random() * 40) -
-            1;
-    } while (
-        wrongAnswer2 === answer ||
-        wrongAnswer2 === wrongAnswer1 ||
-        wrongAnswer2 < 0
-    );
-
-    const choices = [
-        answer,
-        wrongAnswer1,
-        wrongAnswer2
-    ];
-
-    choices.sort(
-        () => Math.random() - 0.5
-    );
-
-    return {
-        number1,
-        number2,
-        operator,
-        answer,
-        choices
-    };
+    const shuffled = [...choices];
+    for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+    }
+    return { number1, number2, operator, answer, choices: shuffled };
 }
-
 
 function showQuestion(question) {
     choicesElement.innerHTML = "";
@@ -571,7 +431,7 @@ saveScore.addEventListener(
 
         if (!success) {
             alert(
-                "Failed to save score. Please check your internet connection and try again."
+                "Could not save your score. Please try again."
             );
             return;
         }
@@ -583,144 +443,42 @@ saveScore.addEventListener(
 );
 
 
-async function showHomeLeaderboards() {
-    homeLeaderboard30.innerHTML =
-        "<li>Loading...</li>";
-
-    homeLeaderboard60.innerHTML =
-        "<li>Loading...</li>";
-
-    const scores30 =
-        await getOnlineLeaderboard(30);
-
-    const scores60 =
-        await getOnlineLeaderboard(60);
-
-    homeLeaderboard30.innerHTML = "";
-    homeLeaderboard60.innerHTML = "";
-
-    if (scores30.length === 0) {
-        const li =
-            document.createElement("li");
-
-        li.textContent = "No scores yet";
-
-        homeLeaderboard30.appendChild(li);
-    } else {
-        scores30
-            .slice(0, 5)
-            .forEach(player => {
-                const li =
-                    document.createElement("li");
-
-                li.textContent =
-                    `${player.player_name} - ${player.score}`;
-
-                homeLeaderboard30.appendChild(li);
-            });
-    }
-
-    if (scores60.length === 0) {
-        const li =
-            document.createElement("li");
-
-        li.textContent = "No scores yet";
-
-        homeLeaderboard60.appendChild(li);
-    } else {
-        scores60
-            .slice(0, 5)
-            .forEach(player => {
-                const li =
-                    document.createElement("li");
-
-                li.textContent =
-                    `${player.player_name} - ${player.score}`;
-
-                homeLeaderboard60.appendChild(li);
-            });
+function renderScores(list, scores, limit = 10) {
+    list.replaceChildren();
+    const rows = scores === null ? ["Leaderboard unavailable. Retrying shortly."] :
+        scores.length === 0 ? ["No scores yet"] :
+        scores.slice(0, limit).map(player => player.player_name + " - " + player.score);
+    for (const text of rows) {
+        const item = document.createElement("li");
+        item.textContent = text;
+        list.appendChild(item);
     }
 }
 
+async function showHomeLeaderboards() {
+    homeLeaderboard30.innerHTML = "<li>Loading...</li>";
+    homeLeaderboard60.innerHTML = "<li>Loading...</li>";
+    const [scores30, scores60] = await Promise.all([
+        getOnlineLeaderboard(30), getOnlineLeaderboard(60)
+    ]);
+    renderScores(homeLeaderboard30, scores30, 5);
+    renderScores(homeLeaderboard60, scores60, 5);
+}
 
 async function showGameLeaderboard() {
-    gameLeaderboardList.innerHTML =
-        "<li>Loading...</li>";
-
-    gameLeaderboardTitle.textContent =
-        currentDuration === 30
-            ? "🏆 30 SEC LEADERBOARD"
-            : "⚡ 60 SEC LEADERBOARD";
-
-    const scores =
-        await getOnlineLeaderboard(
-            currentDuration
-        );
-
-    gameLeaderboardList.innerHTML = "";
-
-    if (scores.length === 0) {
-        const li =
-            document.createElement("li");
-
-        li.textContent = "No scores yet";
-
-        gameLeaderboardList.appendChild(li);
-
-        return;
-    }
-
-    scores
-        .slice(0, 5)
-        .forEach(player => {
-            const li =
-                document.createElement("li");
-
-            li.textContent =
-                `${player.player_name} - ${player.score}`;
-
-            gameLeaderboardList.appendChild(li);
-        });
+    const mode = currentDuration;
+    gameLeaderboardList.innerHTML = "<li>Loading...</li>";
+    gameLeaderboardTitle.textContent = mode + " SEC LEADERBOARD";
+    const scores = await getOnlineLeaderboard(mode);
+    if (mode === currentDuration) renderScores(gameLeaderboardList, scores, 5);
 }
-
 
 async function showLeaderboard() {
     hideAllScreens();
-
     leaderboardScreen.style.display = "flex";
-
-    leaderboard.innerHTML =
-        "<li>Loading...</li>";
-
-    const scores =
-        await getOnlineLeaderboard(
-            currentDuration
-        );
-
-    leaderboard.innerHTML = "";
-
-    if (scores.length === 0) {
-        const li =
-            document.createElement("li");
-
-        li.textContent = "No scores yet";
-
-        leaderboard.appendChild(li);
-
-        return;
-    }
-
-    scores.forEach(player => {
-        const li =
-            document.createElement("li");
-
-        li.textContent =
-            `${player.player_name} - ${player.score}`;
-
-        leaderboard.appendChild(li);
-    });
+    leaderboard.innerHTML = "<li>Loading...</li>";
+    renderScores(leaderboard, await getOnlineLeaderboard(currentDuration));
 }
-
 
 playAgain.addEventListener(
     "click",
@@ -976,32 +734,12 @@ function endVersusGame() {
 }
 
 
-async function testSupabase() {
-    const { data, error } =
-        await supabaseClient
-            .from("leaderboard")
-            .select("*")
-            .limit(1);
-
-    if (error) {
-        console.error(
-            "❌ Supabase Error:",
-            error
-        );
-        return;
-    }
-
-    console.log(
-        "✅ Supabase Connected!"
-    );
-
-    console.log(
-        "Leaderboard data:",
-        data
-    );
-}
 
 
-testSupabase();
-subscribeLeaderboardRealtime();
-showHome(); 
+showHome();
+setInterval(() => {
+    if (document.visibilityState === "visible") refreshVisibleLeaderboards();
+}, 30000);
+document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshVisibleLeaderboards();
+});
